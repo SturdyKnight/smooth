@@ -100,6 +100,8 @@ fn without_ending<'a>(say: Say, tok: &'a str) -> &'a str {
 }
 /// The part after the hour: `30`, `30分`, or half of it.
 fn minutes(say: Say, m: &str) -> Option<i64> {
+    // What may stand behind the hour may stand behind its minutes: `30분에`.
+    let m = say.iter().flat_map(|w| &w.particles).filter_map(|p| m.strip_suffix(p)).min_by_key(|t| t.len()).unwrap_or(m);
     if ["半", "반"].contains(&m) {
         return Some(30);
     }
@@ -842,6 +844,9 @@ mod tests {
             ("ko", "토요일 12시 30분 점심", "점심", 2, Some(750)),
             ("ko", "영화 오늘 밤 8시", "영화", 0, Some(1200)),
             ("ko", "내일 15:30에 치과", "치과", 1, Some(930)),
+            ("ko", "토요일 12시 30분에 점심", "점심", 2, Some(750)),
+            ("ko", "내일 오후 3시 30분에 치과", "치과", 1, Some(930)),
+            ("ko", "내일 오후 3시 반에 치과", "치과", 1, Some(930)),
             ("zh-cn", "明天下午3点看牙医", "看牙医", 1, Some(900)),
             ("zh-cn", "周六12点半午餐", "午餐", 2, Some(750)),
             ("zh-cn", "后天 15：30 开会", "开会", 2, Some(930)),
