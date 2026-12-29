@@ -1343,8 +1343,9 @@ impl App {
         }
         if code == FLASH {
             if h != self.st.active && self.st.attention.insert(h) {
-                self.dirty |= topic::APPS;
+                // Only a window on the bar has an icon to mark. Others may flash all day, as a hidden one of WSL does every second.
                 if let Some(id) = self.st.owner.get(&h).cloned() {
+                    self.dirty |= topic::APPS;
                     self.poke(&self.st.icon_of(&id, h), Poke::Hop(LEAP));
                     self.flashes(&id);
                 }
