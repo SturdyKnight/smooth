@@ -562,11 +562,12 @@ pub(crate) fn narrow(text: &str) -> String {
 pub fn timer(text: &str) -> Option<i64> {
     let text = narrow(text.trim()).to_lowercase();
     locales().iter().map(Locale::words).find_map(|w| {
-        let long = w.timer.iter().find_map(|t| {
+        // Every word has its turn: `计时` also begins `计时器` and ends `倒计时`.
+        w.timer.iter().find_map(|t| {
             let behind = text.strip_prefix(t).filter(|r| w.no_spaces || r.starts_with(char::is_whitespace));
-            behind.or_else(|| text.strip_suffix(t).filter(|_| w.no_spaces))
-        })?;
-        length(&[words(), vec![w]].concat(), long)
+            let long = behind.or_else(|| text.strip_suffix(t).filter(|_| w.no_spaces))?;
+            length(&[words(), vec![w]].concat(), long)
+        })
     })
 }
 /// `25`, `10m`, `1h 30`, `1h 30m 15s`, `90s`, `1:30`, `1:30:00` → seconds.
@@ -1296,6 +1297,10 @@ mod tests {
             ("minuteur 10 mn", 600),
             ("minuteur 1h 30min", 5400),
             ("计时10分钟", 600),
+            ("计时器 10", 600),
+            ("计时器10分钟", 600),
+            ("10分钟倒计时", 600),
+            ("計時器 10 分鐘", 600),
             ("10分タイマー", 600),
             ("タイマー １時間３０分", 5400),
             ("타이머 25", 1500),
