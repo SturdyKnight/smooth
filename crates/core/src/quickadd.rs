@@ -17,6 +17,10 @@ type Of = fn(&Words) -> &Vec<&'static str>;
 fn has(say: Say, of: Of, word: &str) -> bool {
     say.iter().any(|w| of(w).contains(&word))
 }
+/// One of these words, by its letters alone. A tone mark (`ชั่วโมง`), a sign that joins two letters (`ঘণ্টা`) and a point (`ชม.`) are none.
+fn spelled(say: Say, of: Of, letters: &str) -> bool {
+    !letters.is_empty() && say.iter().flat_map(|w| of(w)).any(|p| p.chars().filter(|c| c.is_alphabetic()).eq(letters.chars()))
+}
 /// How many of the words from `at` on are one of these phrases, the longest one counts.
 fn phrase(say: Say, of: Of, low: &[String], at: usize) -> Option<usize> {
     let fits = |p: &str| {
@@ -602,9 +606,10 @@ fn length(say: Say, text: &str) -> Option<i64> {
             // The unit after the last one goes without saying.
             "" if last_k == 3600 => 60,
             "" if last_k == 60 => 1,
-            u if has(say, |w| &w.hours, u) => 3600,
-            u if has(say, |w| &w.minutes, u) => 60,
-            u if has(say, |w| &w.seconds, u) => 1,
+            // Only letters were collected below.
+            u if spelled(say, |w| &w.hours, u) => 3600,
+            u if spelled(say, |w| &w.minutes, u) => 60,
+            u if spelled(say, |w| &w.seconds, u) => 1,
             _ => return None,
         };
         last_k = k;
@@ -1305,6 +1310,11 @@ mod tests {
             ("تایمر ۱ ساعت ۳۰ دقیقه", 5400),
             ("sayac 10", 600),
             ("hẹn giờ 5 phút", 300),
+            ("จับเวลา 2 ชั่วโมง", 7200),
+            ("ตั้งเวลา 1ชม. 30นาที", 5400),
+            ("টাইমার 2 ঘণ্টা", 7200),
+            ("টাইমার 30 সেকেন্ড", 30),
+            ("टाइमर 2 घण्टे", 7200),
             ("timer 1:30:00", 5400),
             ("timer", 0),
             ("timers 10", 0),
