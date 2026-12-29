@@ -3642,9 +3642,11 @@ impl App {
         if at.is_none() {
             return;
         }
-        let Ok(text) = std::fs::read_to_string(&path) else { return self.after(Tick::Reread, 1000) };
+        // Busy for a moment: whoever writes it may be halfway through.
+        let Ok(bytes) = std::fs::read(&path) else { return self.after(Tick::Reread, 1000) };
         self.config_at = at;
-        if let Some(c) = Config::changed(&text) {
+        // In whatever way it was saved: the `>` of PowerShell writes what Notepad calls Unicode. What is no text changes nothing.
+        if let Some(c) = smooth_core::store::text(&bytes).and_then(|t| Config::changed(&t)) {
             self.set(|now| *now = c);
             self.unsaved.config = false;
         }
