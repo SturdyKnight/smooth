@@ -184,11 +184,12 @@ fn moment(v: &Value) -> Option<i64> {
         let seconds = if s.as_bytes().get(16) == Some(&b':') { part(17..19)? } else { 0 };
         t += part(11..13)? * 3600 + part(14..16)? * 60 + seconds;
     }
-    // `+02:00` at the end, or `+0200`, which is what `strftime` writes.
-    let end = |n: usize| s.len().checked_sub(n).and_then(|i| s.get(i..)).filter(|z| s.len() > 19 && z.starts_with(['+', '-']));
-    let zone = end(6).filter(|z| z.as_bytes()[3] == b':').or_else(|| end(5).filter(|z| z.bytes().skip(1).all(|b| b.is_ascii_digit())));
+    // `+02:00` at the end, or `+0200`, which is what `strftime` writes, or `+02`. The end of a day alone, `-02`, is none.
+    let end = |n: usize| s.len().checked_sub(n).and_then(|i| s.get(i..)).filter(|z| s.len() > 18 && z.starts_with(['+', '-']));
+    let zone = end(6).filter(|z| z.as_bytes()[3] == b':').or_else(|| end(5).or_else(|| end(3)).filter(|z| z.bytes().skip(1).all(|b| b.is_ascii_digit())));
     if let Some(z) = zone {
-        let away = z.get(1..3)?.parse::<i64>().ok()? * 3600 + z.get(z.len() - 2..)?.parse::<i64>().ok()? * 60;
+        let minutes = if z.len() > 3 { z.get(z.len() - 2..)?.parse::<i64>().ok()? } else { 0 };
+        let away = z.get(1..3)?.parse::<i64>().ok()? * 3600 + minutes * 60;
         t -= if z.starts_with('-') { -away } else { away };
     }
     Some(t)
@@ -614,6 +615,11 @@ mod tests {
         assert_eq!(m("1970-01-01T05:30:00+0530"), Some(0));
         assert_eq!(m("1969-12-31T16:00-0800"), Some(0));
         assert_eq!(m("1970-01-01T05:30:07+0530"), Some(7));
+        // Whole hours, as PostgreSQL writes them.
+        assert_eq!(m("1970-01-01T05:00:07+05"), Some(7));
+        assert_eq!(m("1969-12-31 16:00:00.250-08"), Some(0));
+        assert_eq!(m("1969-12-31T16:00-08"), Some(0));
+        assert_eq!((m("1970-01-02"), m("1970-01-01T00:00:09")), (Some(DAY), Some(9)));
         assert_eq!(m("1970-01-01T00:01Z"), Some(60));
         assert_eq!(m("1970-01-01T00:00:05.250Z"), Some(5));
         assert_eq!(moment(&serde_json::json!(1_700_000_000_000i64)), Some(1_700_000_000));
